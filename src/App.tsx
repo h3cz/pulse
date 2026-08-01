@@ -13,6 +13,14 @@ import { FOCUS_STATES, HZ_MAX, HZ_MIN, STATES, type StateKey } from "@/lib/pulse
 import { THEMES, type PulseTheme } from "@/lib/pulse/theme";
 
 const GLYPH: Record<string, string> = { deep: "◆", light: "◇", calm: "○" };
+
+/** Per-state desktop ambient art; states without a dedicated piece use the indigo fallback. */
+const DEFAULT_ART = "ambient-indigo.jpg";
+const AMBIENT_ART: Partial<Record<StateKey, string>> = {
+  deep: "ambient-blue.jpg",
+  calm: "ambient-teal.jpg",
+};
+const ALL_ART = [...new Set([DEFAULT_ART, ...Object.values(AMBIENT_ART)])];
 const TIMERS = [0, 25, 50] as const;
 
 function fmt(ms: number): string {
@@ -33,6 +41,7 @@ export default function Pulse() {
   const pipSupported = typeof window !== "undefined" && "documentPictureInPicture" in window;
 
   const theme = THEMES[eng.current];
+  const activeArt = AMBIENT_ART[eng.current] ?? DEFAULT_ART;
 
   // The focus chip highlight follows the effective frequency, so dragging the Advanced
   // frequency slider auto-selects the matching state button on top.
@@ -163,13 +172,18 @@ export default function Pulse() {
           eng.playing ? "pulse-playing" : "pulse-paused"
         }`}
       >
-        {/* generated ambient art — desktop only, sits under the hue washes */}
-        <img
-          src={`${import.meta.env.BASE_URL}images/ambient-indigo.jpg`}
-          alt=""
-          aria-hidden
-          className="pointer-events-none absolute inset-0 hidden lg:block h-full w-full object-cover opacity-40"
-        />
+        {/* generated ambient art — desktop only, crossfades per state, sits under the hue washes */}
+        {ALL_ART.map((file) => (
+          <img
+            key={file}
+            src={`${import.meta.env.BASE_URL}images/${file}`}
+            alt=""
+            aria-hidden
+            className={`pointer-events-none absolute inset-0 hidden lg:block h-full w-full object-cover transition-opacity duration-700 ${
+              file === activeArt ? "opacity-40" : "opacity-0"
+            }`}
+          />
+        ))}
         {/* ambient backdrop washes, tinted by the active state hue */}
         <div
           aria-hidden
