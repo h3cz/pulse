@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Georgia", "Times New Roman", serif;
+  --font-display: "Big Shoulders Display", "Arial Narrow", sans-serif;
   --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
   --color-background: hsl(240 17% 5%);
   --color-foreground: hsl(0 0% 95%);

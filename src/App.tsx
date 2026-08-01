@@ -175,9 +175,9 @@ export default function Pulse() {
           style={{ background: `radial-gradient(closest-side, ${theme.acDeep}, transparent)` }}
         />
 
-        <div className="relative w-full max-w-[560px] flex flex-col items-center">
+        <div className="relative w-full max-w-[560px] lg:max-w-[1120px] flex flex-col">
           {/* top bar */}
-          <div className="w-full flex items-center justify-between mb-10">
+          <div className="w-full flex items-center justify-between mb-10 lg:mb-14">
             <a
               href="https://hecz.dev"
               className="font-mono text-[11px] tracking-[0.08em] text-[#9a93a6]/70 transition-colors hover:text-[#F2F2F2]"
@@ -189,23 +189,25 @@ export default function Pulse() {
             </span>
           </div>
 
+          <div className="flex flex-col items-center lg:grid lg:grid-cols-[1.1fr_0.9fr] lg:gap-16 lg:items-center">
+          <div className="flex flex-col items-center lg:items-start w-full">
           {/* hero */}
-          <header className="text-center mb-10">
-            <h1 className="font-mono font-bold tracking-[0.5em] text-[15px] text-[var(--ac)] pl-[0.5em] transition-colors duration-700">
+          <header className="text-center lg:text-left mb-10 lg:mb-8">
+            <h1 className="font-mono font-bold tracking-[0.5em] text-[15px] text-[var(--ac)] pl-[0.5em] lg:pl-0 transition-colors duration-700">
               PULSE
             </h1>
-            <p className="italic font-display text-[clamp(26px,6vw,38px)] leading-tight text-[#F2F2F2] mt-3">
+            <p className="font-display font-semibold uppercase text-[clamp(34px,7vw,58px)] leading-[0.95] tracking-wide text-[#F2F2F2] mt-3">
               flow that goes where you go
             </p>
-            <p className="font-mono text-[11px] tracking-[0.06em] text-[#9a93a6] mt-3 max-w-[380px] mx-auto leading-relaxed">
+            <p className="font-mono text-[11px] tracking-[0.06em] text-[#9a93a6] mt-4 max-w-[380px] mx-auto lg:mx-0 leading-relaxed">
               modulated ambient audio, tuned for open-ear &amp; bone-conduction headphones
             </p>
           </header>
 
           {/* centerpiece: breathing orb with the play control inside */}
           <div
-            className="relative grid place-items-center mb-4"
-            style={{ width: 264, height: 264, ["--breath" as string]: `${STATES[eng.current].breath}s` }}
+            className="relative grid place-items-center mb-4 size-[264px] lg:size-[320px] lg:self-center"
+            style={{ ["--breath" as string]: `${STATES[eng.current].breath}s` }}
           >
             <div className="pulse-ring absolute inset-0 rounded-full border" />
             <div
@@ -217,10 +219,8 @@ export default function Pulse() {
               style={{ animationDelay: "-5.2s" }}
             />
             <div
-              className="pulse-orb rounded-full transition-shadow duration-700"
+              className="pulse-orb rounded-full transition-shadow duration-700 size-[188px] lg:size-[232px]"
               style={{
-                width: 188,
-                height: 188,
                 background: `radial-gradient(circle at 38% 32%, ${theme.acHi}, ${theme.acDeep} 42%, ${theme.acCore} 100%)`,
                 boxShadow: `0 0 64px 6px ${theme.glow}, inset 0 0 44px rgba(0,0,0,.35)`,
               }}
@@ -245,7 +245,7 @@ export default function Pulse() {
 
           {/* live readout */}
           <div
-            className="font-mono text-[11px] tracking-[0.22em] uppercase text-[var(--ac)] mb-10 transition-colors duration-700"
+            className="font-mono text-[11px] tracking-[0.22em] uppercase text-center lg:text-left w-full text-[var(--ac)] mb-10 transition-colors duration-700"
             aria-live="polite"
           >
             {STATES[eng.current].label} · {eng.manualHz ?? STATES[eng.current].hz} Hz ·{" "}
@@ -297,7 +297,9 @@ export default function Pulse() {
               ))}
             </ToggleGroup>
           )}
+          </div>
 
+          <div className="flex flex-col items-center w-full">
           {/* controls */}
           <div
             className="w-full rounded-[22px] border bg-white/[0.03] backdrop-blur-sm p-5 flex flex-col gap-5 transition-colors duration-700"
@@ -520,8 +522,10 @@ export default function Pulse() {
           <div className="text-center font-mono text-[10px] tracking-[0.12em] text-[#9a93a6]/60 mt-4">
             space to play · settings save automatically
           </div>
+          </div>
+          </div>
 
-          <footer className="mt-7 text-center text-[12px] leading-relaxed text-[#9a93a6] max-w-[420px]">
+          <footer className="mt-12 lg:mt-16 text-center lg:text-left text-[12px] leading-relaxed text-[#9a93a6] max-w-[420px] self-center lg:self-start">
             A focus &amp; calm <b className="text-[#7e9477] font-semibold">tool</b> — not a medical
             device. Put on your headphones, flip Bone Conduction Mode on, and hear how the engine
             re-tunes itself for an open-ear fit.
