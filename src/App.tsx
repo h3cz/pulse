@@ -10,6 +10,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useAudioEngine } from "@/hooks/useAudioEngine";
 import { PROGRAMS } from "@/lib/pulse/programs";
 import { FOCUS_STATES, HZ_MAX, HZ_MIN, STATES, type StateKey } from "@/lib/pulse/states";
+import { THEMES, type PulseTheme } from "@/lib/pulse/theme";
 
 const GLYPH: Record<string, string> = { deep: "◆", light: "◇", calm: "○" };
 const TIMERS = [0, 25, 50] as const;
@@ -30,6 +31,8 @@ export default function Pulse() {
   const [pipWindow, setPipWindow] = useState<Window | null>(null);
   const sleep = mode === "sleep";
   const pipSupported = typeof window !== "undefined" && "documentPictureInPicture" in window;
+
+  const theme = THEMES[eng.current];
 
   // The focus chip highlight follows the effective frequency, so dragging the Advanced
   // frequency slider auto-selects the matching state button on top.
@@ -98,7 +101,7 @@ export default function Pulse() {
     if (!dpip || pipWindow) return;
     let w: Window;
     try {
-      w = await dpip.requestWindow({ width: 320, height: 132 });
+      w = await dpip.requestWindow({ width: 340, height: 140 });
     } catch {
       toast.error("Couldn't open the mini-player here — try Chrome, Edge, or Brave.");
       return;
@@ -111,11 +114,21 @@ export default function Pulse() {
     w.document.head.appendChild(fonts);
     const style = w.document.createElement("style");
     style.textContent =
-      "*{box-sizing:border-box;margin:0}body{height:100vh;background:#09090F;color:#F2F2F2;font-family:'JetBrains Mono',monospace;display:flex;align-items:center;gap:14px;padding:0 16px;overflow:hidden}@keyframes mp-breathe{0%,100%{transform:scale(.9)}50%{transform:scale(1.06)}}button{font-family:inherit}";
+      "*{box-sizing:border-box;margin:0}body{height:100vh;background:#0A0A12;color:#F2F2F2;font-family:'JetBrains Mono',monospace;display:flex;align-items:center;gap:14px;padding:0 16px;overflow:hidden}@keyframes mp-breathe{0%,100%{transform:scale(.9)}50%{transform:scale(1.06)}}button{font-family:inherit}";
     w.document.head.appendChild(style);
     w.addEventListener("pagehide", () => setPipWindow(null));
     setPipWindow(w);
   };
+
+  const cssVars = {
+    "--ac": theme.ac,
+    "--ac-hi": theme.acHi,
+    "--ac-deep": theme.acDeep,
+    "--ac-core": theme.acCore,
+    "--soft": theme.soft,
+    "--line": theme.line,
+    "--glow": theme.glow,
+  } as React.CSSProperties;
 
   return (
     <>
@@ -129,74 +142,115 @@ export default function Pulse() {
       </Helmet>
 
       <style>{`
-        @keyframes pulse-breathe {0%,100%{transform:scale(.86);filter:saturate(.9)}50%{transform:scale(1.04);filter:saturate(1.1)}}
+        @keyframes pulse-breathe {0%,100%{transform:scale(.86);filter:saturate(.9)}50%{transform:scale(1.04);filter:saturate(1.15)}}
         @keyframes pulse-ring {0%,100%{transform:scale(.7);opacity:.5}50%{transform:scale(1.18);opacity:0}}
         @keyframes pulse-eq {0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+        @keyframes pulse-drift {0%,100%{transform:translate(-50%,0) scale(1)}50%{transform:translate(-50%,-18px) scale(1.06)}}
         .pulse-orb{animation:pulse-breathe var(--breath,8s) ease-in-out infinite}
-        .pulse-ring{animation:pulse-ring var(--breath,8s) ease-in-out infinite}
-        .pulse-paused .pulse-orb{animation-play-state:paused;filter:saturate(.4) brightness(.7)}
+        .pulse-ring{animation:pulse-ring var(--breath,8s) ease-in-out infinite;border-color:var(--line)}
+        .pulse-backdrop{animation:pulse-drift 14s ease-in-out infinite}
+        .pulse-paused .pulse-orb{animation-play-state:paused;filter:saturate(.35) brightness(.65)}
         .pulse-paused .pulse-ring{animation-play-state:paused;opacity:.12}
         @media (prefers-reduced-motion: reduce){
-          .pulse-orb,.pulse-ring,.pulse-eq-bar{animation:none!important}
-          .pulse-playing .pulse-orb{filter:saturate(1.1);box-shadow:0 0 70px 10px rgba(139,125,168,.5)}
+          .pulse-orb,.pulse-ring,.pulse-eq-bar,.pulse-backdrop{animation:none!important}
+          .pulse-playing .pulse-orb{filter:saturate(1.1);box-shadow:0 0 70px 10px var(--glow)}
         }
       `}</style>
 
       <div
-        className={`dark min-h-screen w-full flex flex-col items-center text-[#F2F2F2] px-5 pt-10 pb-16 transition-colors duration-700 ${
-          sleep ? "bg-[#05050a]" : "bg-[#09090F]"
-        } ${eng.playing ? "pulse-playing" : "pulse-paused"}`}
+        style={{ ...cssVars, backgroundColor: theme.bg }}
+        className={`dark relative min-h-screen w-full overflow-hidden flex flex-col items-center text-[#F2F2F2] px-5 pt-8 pb-16 transition-colors duration-700 ${
+          eng.playing ? "pulse-playing" : "pulse-paused"
+        }`}
       >
-        <div className="w-full max-w-[520px] flex flex-col items-center">
-          <a
-            href="https://hecz.dev"
-            className="self-start mb-3 font-mono text-[11px] tracking-[0.08em] text-[#9a93a6]/70 transition-colors hover:text-[#F2F2F2]"
-          >
-            ← hecz.dev
-          </a>
+        {/* ambient backdrop washes, tinted by the active state hue */}
+        <div
+          aria-hidden
+          className="pulse-backdrop pointer-events-none absolute left-1/2 top-[-220px] h-[560px] w-[860px] rounded-full blur-[120px] transition-opacity duration-700"
+          style={{ background: `radial-gradient(closest-side, ${theme.glow}, transparent)`, opacity: eng.playing ? 0.55 : 0.3 }}
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute bottom-[-260px] right-[-160px] h-[520px] w-[520px] rounded-full blur-[140px] opacity-20"
+          style={{ background: `radial-gradient(closest-side, ${theme.acDeep}, transparent)` }}
+        />
 
-          {/* wordmark */}
-          <header className="text-center mb-7">
-            <div className="font-mono font-bold tracking-[0.42em] text-[13px] text-[#B0A3C4] pl-[0.42em]">
+        <div className="relative w-full max-w-[560px] flex flex-col items-center">
+          {/* top bar */}
+          <div className="w-full flex items-center justify-between mb-10">
+            <a
+              href="https://hecz.dev"
+              className="font-mono text-[11px] tracking-[0.08em] text-[#9a93a6]/70 transition-colors hover:text-[#F2F2F2]"
+            >
+              ← hecz.dev
+            </a>
+            <span className="font-mono text-[10px] tracking-[0.3em] text-[#9a93a6]/50 uppercase">
+              open-ear audio engine
+            </span>
+          </div>
+
+          {/* hero */}
+          <header className="text-center mb-10">
+            <h1 className="font-mono font-bold tracking-[0.5em] text-[15px] text-[var(--ac)] pl-[0.5em] transition-colors duration-700">
               PULSE
-            </div>
-            <div className="italic font-display text-[17px] text-[#9a93a6] mt-2">
+            </h1>
+            <p className="italic font-display text-[clamp(26px,6vw,38px)] leading-tight text-[#F2F2F2] mt-3">
               flow that goes where you go
-            </div>
+            </p>
+            <p className="font-mono text-[11px] tracking-[0.06em] text-[#9a93a6] mt-3 max-w-[380px] mx-auto leading-relaxed">
+              modulated ambient audio, tuned for open-ear &amp; bone-conduction headphones
+            </p>
           </header>
 
-          {/* breathing orb */}
+          {/* centerpiece: breathing orb with the play control inside */}
           <div
-            className="relative grid place-items-center my-2 mb-7"
-            style={{ width: 230, height: 230, ["--breath" as string]: `${STATES[eng.current].breath}s` }}
+            className="relative grid place-items-center mb-4"
+            style={{ width: 264, height: 264, ["--breath" as string]: `${STATES[eng.current].breath}s` }}
           >
-            <div className="pulse-ring absolute inset-0 rounded-full border border-[#8B7DA8]/20" />
+            <div className="pulse-ring absolute inset-0 rounded-full border" />
             <div
-              className="pulse-ring absolute inset-0 rounded-full border border-[#8B7DA8]/20"
+              className="pulse-ring absolute inset-0 rounded-full border"
               style={{ animationDelay: "-2.6s" }}
             />
             <div
-              className="pulse-ring absolute inset-0 rounded-full border border-[#8B7DA8]/20"
+              className="pulse-ring absolute inset-0 rounded-full border"
               style={{ animationDelay: "-5.2s" }}
             />
             <div
-              className="pulse-orb rounded-full"
+              className="pulse-orb rounded-full transition-shadow duration-700"
               style={{
-                width: 160,
-                height: 160,
-                background: sleep
-                  ? "radial-gradient(circle at 38% 32%, #8079b3, #5b5590 42%, #211d39 100%)"
-                  : "radial-gradient(circle at 38% 32%, #B0A3C4, #8B7DA8 42%, #463c5e 100%)",
-                boxShadow: sleep
-                  ? "0 0 50px 4px rgba(91,85,144,.3), inset 0 0 40px rgba(0,0,0,.4)"
-                  : "0 0 60px 6px rgba(139,125,168,.35), inset 0 0 40px rgba(0,0,0,.3)",
+                width: 188,
+                height: 188,
+                background: `radial-gradient(circle at 38% 32%, ${theme.acHi}, ${theme.acDeep} 42%, ${theme.acCore} 100%)`,
+                boxShadow: `0 0 64px 6px ${theme.glow}, inset 0 0 44px rgba(0,0,0,.35)`,
               }}
             />
-            {eng.playing && (
-              <div className="absolute font-mono text-[10px] tracking-[0.22em] text-[#F2F2F2]/85">
-                {STATES[eng.current].label.toUpperCase()} · PLAYING
-              </div>
-            )}
+            <button
+              onClick={eng.togglePlay}
+              aria-label={eng.playing ? "Pause" : "Play"}
+              aria-pressed={eng.playing}
+              className="absolute grid h-[76px] w-[76px] place-items-center rounded-full text-[#0A0A12] transition-transform hover:scale-105 active:scale-95"
+              style={{
+                background: `linear-gradient(145deg, ${theme.acHi}, ${theme.acDeep})`,
+                boxShadow: `0 12px 34px -8px ${theme.glow}`,
+              }}
+            >
+              {eng.playing ? (
+                <Pause size={26} fill="currentColor" />
+              ) : (
+                <Play size={26} fill="currentColor" className="translate-x-[2px]" />
+              )}
+            </button>
+          </div>
+
+          {/* live readout */}
+          <div
+            className="font-mono text-[11px] tracking-[0.22em] uppercase text-[var(--ac)] mb-10 transition-colors duration-700"
+            aria-live="polite"
+          >
+            {STATES[eng.current].label} · {eng.manualHz ?? STATES[eng.current].hz} Hz ·{" "}
+            {STATES[eng.current].band}
+            {eng.playing ? " · playing" : ""}
           </div>
 
           {/* mode: focus vs sleep */}
@@ -211,7 +265,10 @@ export default function Pulse() {
 
           {/* state picker (focus) or sleep readout */}
           {sleep ? (
-            <div className="w-full mb-5 rounded-2xl border border-[#5b5590]/30 bg-[#5b5590]/[0.08] py-5 text-center">
+            <div
+              className="w-full mb-6 rounded-2xl border py-5 text-center transition-colors duration-700"
+              style={{ borderColor: theme.line, background: theme.soft }}
+            >
               <div className="font-display text-[16px] font-medium">Sleep</div>
               <div className="font-mono text-[11px] text-[#9a93a6] mt-1">
                 {eng.manualHz ?? STATES.sleep.hz} Hz · delta · wind down
@@ -222,13 +279,14 @@ export default function Pulse() {
               type="single"
               value={nearestFocus}
               onValueChange={(v) => v && eng.setCurrent(v as StateKey)}
-              className="grid grid-cols-3 gap-2.5 w-full mb-5"
+              className="grid grid-cols-3 gap-2.5 w-full mb-6"
             >
               {FOCUS_STATES.map((key) => (
                 <ToggleGroupItem
                   key={key}
                   value={key}
-                  className="h-auto flex-col gap-1 rounded-2xl border border-[#8B7DA8]/20 bg-white/[0.03] py-4 px-2.5 data-[state=on]:border-[#8B7DA8] data-[state=on]:bg-[#8B7DA8]/15 hover:bg-[#8B7DA8]/10"
+                  className="h-auto flex-col gap-1 rounded-2xl border bg-white/[0.03] py-4 px-2.5 transition-colors duration-500 hover:bg-white/[0.06] data-[state=on]:border-[var(--ac)] data-[state=on]:bg-[var(--soft)]"
+                  style={{ borderColor: key === nearestFocus ? undefined : "rgba(255,255,255,0.08)" }}
                 >
                   <span className="text-[22px] leading-none">{GLYPH[key]}</span>
                   <span className="font-display text-[15px] font-medium">{STATES[key].label}</span>
@@ -240,22 +298,11 @@ export default function Pulse() {
             </ToggleGroup>
           )}
 
-          {/* play */}
-          <button
-            onClick={eng.togglePlay}
-            aria-label={eng.playing ? "Pause" : "Play"}
-            aria-pressed={eng.playing}
-            className="my-1.5 mb-6 grid h-[74px] w-[74px] place-items-center rounded-full text-[#09090F] transition-transform hover:scale-105 active:scale-95"
-            style={{
-              background: "linear-gradient(145deg,#B0A3C4,#8B7DA8)",
-              boxShadow: "0 10px 30px -8px rgba(139,125,168,.6)",
-            }}
-          >
-            {eng.playing ? <Pause size={26} fill="currentColor" /> : <Play size={26} fill="currentColor" />}
-          </button>
-
           {/* controls */}
-          <div className="w-full rounded-[20px] border border-[#8B7DA8]/15 bg-white/[0.03] p-5 flex flex-col gap-5">
+          <div
+            className="w-full rounded-[22px] border bg-white/[0.03] backdrop-blur-sm p-5 flex flex-col gap-5 transition-colors duration-700"
+            style={{ borderColor: "rgba(255,255,255,0.08)" }}
+          >
             {/* bone */}
             <div className="flex items-center justify-between gap-3.5 rounded-[14px] border border-[#7e9477]/25 bg-[#7e9477]/[0.08] p-3.5">
               <div className="flex flex-col gap-1">
@@ -291,18 +338,25 @@ export default function Pulse() {
               {eng.source === "track" && (
                 <div className="mt-2.5">
                   {eng.trackStatus === "decoding" ? (
-                    <div className="h-[52px] rounded-[14px] bg-[#8B7DA8]/10 animate-pulse grid place-items-center font-mono text-[12px] text-[#9a93a6]">
+                    <div
+                      className="h-[52px] rounded-[14px] animate-pulse grid place-items-center font-mono text-[12px] text-[#9a93a6]"
+                      style={{ background: theme.soft }}
+                    >
                       decoding {eng.trackName}…
                     </div>
                   ) : eng.trackStatus === "loaded" ? (
-                    <div className="flex items-center gap-3 rounded-[14px] border border-[#8B7DA8]/20 bg-white/[0.03] px-4 py-3">
+                    <div
+                      className="flex items-center gap-3 rounded-[14px] border bg-white/[0.03] px-4 py-3 transition-colors duration-500"
+                      style={{ borderColor: theme.line }}
+                    >
                       <div className="flex items-end gap-[3px] h-5">
                         {[0, 1, 2, 3].map((i) => (
                           <span
                             key={i}
-                            className="pulse-eq-bar w-[3px] bg-[#B0A3C4] rounded-full origin-bottom"
+                            className="pulse-eq-bar w-[3px] rounded-full origin-bottom transition-colors duration-700"
                             style={{
                               height: "100%",
+                              backgroundColor: theme.acHi,
                               animation: eng.playing
                                 ? `pulse-eq ${0.6 + i * 0.18}s ease-in-out infinite`
                                 : "none",
@@ -329,8 +383,9 @@ export default function Pulse() {
                       onDragLeave={() => setDragOver(false)}
                       onDrop={onDrop}
                       className={`w-full rounded-[14px] border border-dashed px-4 py-5 grid place-items-center gap-1.5 transition-colors ${
-                        dragOver ? "border-[#B0A3C4] bg-[#8B7DA8]/10" : "border-[#8B7DA8]/35"
+                        dragOver ? "bg-[var(--soft)]" : ""
                       }`}
+                      style={{ borderColor: dragOver ? theme.ac : "rgba(255,255,255,0.16)" }}
                     >
                       <Upload size={18} className="text-[#9a93a6]" />
                       <span className="font-mono text-[12px] text-[#9a93a6]">
@@ -370,10 +425,10 @@ export default function Pulse() {
                   <button
                     key={m}
                     onClick={() => eng.setTimer(m)}
-                    className={`flex-1 rounded-xl border px-3 py-2.5 font-mono text-[12px] transition-colors ${
+                    className={`flex-1 rounded-xl border px-3 py-2.5 font-mono text-[12px] transition-colors duration-500 ${
                       eng.timer === m
-                        ? "border-[#8B7DA8] text-[#B0A3C4] bg-[#8B7DA8]/10"
-                        : "border-[#8B7DA8]/20 text-[#9a93a6] hover:text-[#F2F2F2]"
+                        ? "border-[var(--ac)] text-[var(--ac)] bg-[var(--soft)]"
+                        : "border-white/10 text-[#9a93a6] hover:text-[#F2F2F2]"
                     }`}
                   >
                     {m === 0 ? "∞ Open" : `${m} min`}
@@ -392,10 +447,10 @@ export default function Pulse() {
                     onClick={() => eng.setProgramByKey(eng.program?.key === p.key ? null : p.key)}
                     title={p.desc}
                     aria-pressed={eng.program?.key === p.key}
-                    className={`flex-1 rounded-xl border px-2 py-2.5 font-mono text-[11px] transition-colors ${
+                    className={`flex-1 rounded-xl border px-2 py-2.5 font-mono text-[11px] transition-colors duration-500 ${
                       eng.program?.key === p.key
-                        ? "border-[#8B7DA8] text-[#B0A3C4] bg-[#8B7DA8]/10"
-                        : "border-[#8B7DA8]/20 text-[#9a93a6] hover:text-[#F2F2F2]"
+                        ? "border-[var(--ac)] text-[var(--ac)] bg-[var(--soft)]"
+                        : "border-white/10 text-[#9a93a6] hover:text-[#F2F2F2]"
                     }`}
                   >
                     {p.label} · {p.minutes}m
@@ -413,7 +468,7 @@ export default function Pulse() {
             </div>
 
             {/* advanced: manual Hz */}
-            <div className="border-t border-[#8B7DA8]/10 pt-3">
+            <div className="border-t border-white/10 pt-3">
               <button
                 onClick={() => setAdvanced((a) => !a)}
                 className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#9a93a6] hover:text-[#F2F2F2]"
@@ -425,7 +480,7 @@ export default function Pulse() {
                 <div className="mt-3">
                   <div className="flex justify-between font-mono text-[11px] uppercase tracking-[0.08em] text-[#9a93a6] mb-2.5">
                     <span>Frequency</span>
-                    <span className="text-[#B0A3C4]">
+                    <span className="text-[var(--ac)] transition-colors duration-700">
                       {(eng.manualHz ?? STATES[eng.current].hz).toFixed(1)} Hz
                       {eng.manualHz == null ? " · auto" : ""}
                     </span>
@@ -455,7 +510,7 @@ export default function Pulse() {
           {pipSupported && (
             <button
               onClick={() => (pipWindow ? pipWindow.close() : void openPip())}
-              className="mt-5 flex items-center gap-2 rounded-xl border border-[#8B7DA8]/20 px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.08em] text-[#9a93a6] transition-colors hover:text-[#F2F2F2] hover:border-[#8B7DA8]/40"
+              className="mt-5 flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.08em] text-[#9a93a6] transition-colors hover:text-[#F2F2F2] hover:border-[var(--line)]"
             >
               <PictureInPicture2 size={13} />
               {pipWindow ? "close mini-player" : "pop out mini-player"}
@@ -480,7 +535,7 @@ export default function Pulse() {
             playing={eng.playing}
             onToggle={eng.togglePlay}
             label={sleep ? "Sleep · delta" : STATES[eng.current].label}
-            sleep={sleep}
+            theme={theme}
           />,
           pipWindow.document.body,
         )}
@@ -501,10 +556,10 @@ function SourceBtn({
     <button
       onClick={onClick}
       aria-pressed={active}
-      className={`flex-1 rounded-xl border px-3 py-2.5 font-mono text-[12px] transition-colors ${
+      className={`flex-1 rounded-xl border px-3 py-2.5 font-mono text-[12px] transition-colors duration-500 ${
         active
-          ? "border-[#8B7DA8] text-[#B0A3C4] bg-[#8B7DA8]/10"
-          : "border-[#8B7DA8]/20 text-[#9a93a6] hover:text-[#F2F2F2]"
+          ? "border-[var(--ac)] text-[var(--ac)] bg-[var(--soft)]"
+          : "border-white/10 text-[#9a93a6] hover:text-[#F2F2F2]"
       }`}
     >
       {children}
@@ -525,10 +580,10 @@ function ModeBtn({
     <button
       onClick={onClick}
       aria-pressed={active}
-      className={`flex-1 flex items-center justify-center gap-2 rounded-xl border px-3 py-2 font-mono text-[12px] uppercase tracking-[0.08em] transition-colors ${
+      className={`flex-1 flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 font-mono text-[12px] uppercase tracking-[0.08em] transition-colors duration-500 ${
         active
-          ? "border-[#8B7DA8] text-[#B0A3C4] bg-[#8B7DA8]/12"
-          : "border-[#8B7DA8]/15 text-[#9a93a6] hover:text-[#F2F2F2]"
+          ? "border-[var(--ac)] text-[var(--ac)] bg-[var(--soft)]"
+          : "border-white/10 text-[#9a93a6] hover:text-[#F2F2F2]"
       }`}
     >
       {children}
@@ -553,7 +608,7 @@ function CtlSlider({
     <div>
       <div className="flex justify-between font-mono text-[11px] uppercase tracking-[0.08em] text-[#9a93a6] mb-2.5">
         <span>{label}</span>
-        <span className="text-[#B0A3C4]">{value}%</span>
+        <span className="text-[var(--ac)] transition-colors duration-700">{value}%</span>
       </div>
       <Slider
         value={[value]}
@@ -573,12 +628,12 @@ function MiniPlayer({
   playing,
   onToggle,
   label,
-  sleep,
+  theme,
 }: {
   playing: boolean;
   onToggle: () => void;
   label: string;
-  sleep: boolean;
+  theme: PulseTheme;
 }) {
   return (
     <>
@@ -588,16 +643,14 @@ function MiniPlayer({
           height: 48,
           borderRadius: "50%",
           flex: "none",
-          background: sleep
-            ? "radial-gradient(circle at 38% 32%, #8079b3, #5b5590 60%, #211d39)"
-            : "radial-gradient(circle at 38% 32%, #B0A3C4, #8B7DA8 60%, #463c5e)",
-          boxShadow: "0 0 22px rgba(139,125,168,.4)",
+          background: `radial-gradient(circle at 38% 32%, ${theme.acHi}, ${theme.acDeep} 60%, ${theme.acCore})`,
+          boxShadow: `0 0 22px ${theme.glow}`,
           animation: playing ? "mp-breathe 6s ease-in-out infinite" : "none",
           filter: playing ? "none" : "saturate(.4) brightness(.7)",
         }}
       />
       <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1, minWidth: 0 }}>
-        <span style={{ fontSize: 11, letterSpacing: ".2em", color: "#B0A3C4" }}>PULSE</span>
+        <span style={{ fontSize: 11, letterSpacing: ".2em", color: theme.ac }}>PULSE</span>
         <span
           style={{
             fontSize: 12,
@@ -620,8 +673,8 @@ function MiniPlayer({
           borderRadius: "50%",
           border: "none",
           cursor: "pointer",
-          color: "#09090F",
-          background: "linear-gradient(145deg,#B0A3C4,#8B7DA8)",
+          color: "#0A0A12",
+          background: `linear-gradient(145deg, ${theme.acHi}, ${theme.acDeep})`,
           fontSize: 15,
           display: "grid",
           placeItems: "center",
