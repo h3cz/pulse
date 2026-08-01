@@ -59,3 +59,21 @@ export const toneTargets = (boneOn: boolean): ToneTargets =>
   boneOn ? { hp: 280, lp: 2200, mid: 6 } : { hp: 60, lp: 2600, mid: 0 };
 
 export const clamp01 = (n: number): number => Math.min(1, Math.max(0, n));
+
+// ---- binaural mode (sealed headphones only) ----
+
+/**
+ * Carrier tone for binaural beats, in Hz. 200 sits mid-band: low enough to feel
+ * warm, high enough that small laptop/earbud drivers reproduce it cleanly.
+ */
+export const BINAURAL_CARRIER = 200;
+
+/**
+ * L/R carrier pair for binaural mode: split ±hz/2 around the carrier so the
+ * beat the brain resolves equals the target Hz. Useless on open-ear/bone
+ * hardware (no ear isolation) — that's why AM is the default engine.
+ */
+export const binauralPair = (hz: number): [number, number] => [
+  BINAURAL_CARRIER - hz / 2,
+  BINAURAL_CARRIER + hz / 2,
+];

@@ -26,6 +26,7 @@ const STORE_KEY = "pulse.v1";
 interface Persisted {
   state: StateKey;
   boneOn: boolean;
+  binauralOn: boolean;
   depth: number;
   vol: number;
   timer: TimerMinutes;
@@ -60,6 +61,7 @@ export function useAudioEngine() {
   const [playing, setPlaying] = useState(false);
   const [current, setCurrentState] = useState<StateKey>(persisted.state ?? "deep");
   const [boneOn, setBoneState] = useState<boolean>(persisted.boneOn ?? false);
+  const [binauralOn, setBinauralState] = useState<boolean>(persisted.binauralOn ?? false);
   const [depth, setDepthState] = useState<number>(persisted.depth ?? 60);
   const [vol, setVolState] = useState<number>(persisted.vol ?? 50);
   const [source, setSource] = useState<SourceKind>("synth");
@@ -83,6 +85,7 @@ export function useAudioEngine() {
     const engine = new PulseEngine();
     engine.state = persisted.state ?? "deep";
     engine.boneOn = persisted.boneOn ?? false;
+    engine.binauralOn = persisted.binauralOn ?? false;
     engine.depth = persisted.depth ?? 60;
     engine.vol = persisted.vol ?? 50;
     engineRef.current = engine;
@@ -99,12 +102,12 @@ export function useAudioEngine() {
     try {
       localStorage.setItem(
         STORE_KEY,
-        JSON.stringify({ state: current, boneOn, depth, vol, timer }),
+        JSON.stringify({ state: current, boneOn, binauralOn, depth, vol, timer }),
       );
     } catch {
       /* private mode — non-fatal */
     }
-  }, [current, boneOn, depth, vol, timer]);
+  }, [current, boneOn, binauralOn, depth, vol, timer]);
 
   // debounce writes so dragging a slider doesn't hammer localStorage every tick
   useEffect(() => {
@@ -196,12 +199,30 @@ export function useAudioEngine() {
     [clearTimer, cancelArc],
   );
 
+  // Bone and Binaural are headphone-HARDWARE modes and mutually exclusive:
+  // bone/open-ear leaks (binaural can't work), sealed cans isolate (AM EQ moot).
   const setBone = useCallback((on: boolean) => {
     setBoneState(on);
     if (engineRef.current) {
       engineRef.current.boneOn = on;
       engineRef.current.applyBone();
     }
+    if (on) setBinauralState((prev) => {
+      if (prev && engineRef.current) void engineRef.current.setBinaural(false);
+      return false;
+    });
+  }, []);
+
+  const setBinaural = useCallback((on: boolean) => {
+    setBinauralState(on);
+    void engineRef.current?.setBinaural(on);
+    if (on) setBoneState((prev) => {
+      if (prev && engineRef.current) {
+        engineRef.current.boneOn = false;
+        engineRef.current.applyBone();
+      }
+      return false;
+    });
   }, []);
 
   const setDepth = useCallback((d: number) => {
@@ -388,6 +409,8 @@ export function useAudioEngine() {
     setCurrent,
     boneOn,
     setBone,
+    binauralOn,
+    setBinaural,
     depth,
     setDepth,
     vol,

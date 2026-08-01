@@ -14,6 +14,7 @@
 import {
   STATES,
   type StateKey,
+  binauralPair,
   lfoDepthFor,
   toneTargets,
 } from "./states";
@@ -32,6 +33,11 @@ interface Nodes {
   swelling: OscillatorNode[];
   /** synth-pad voices with their chord-note index, for live retuning on state morph */
   pad: PadVoice[];
+  /** breath-cycle oscillator swaying the modulation depth (1/breath Hz — far below any pulse rate) */
+  breath: OscillatorNode;
+  breathAmt: GainNode;
+  /** binaural carrier pair (sealed-headphone mode); null in AM mode or track source */
+  bin: { l: OscillatorNode; r: OscillatorNode } | null;
 }
 
 /** One pad oscillator. note = index into STATES[state].chord; sub rides chord[0]/2. */
@@ -54,6 +60,8 @@ export class PulseEngine {
   // live params (the hook keeps React state in sync separately)
   state: StateKey = "deep";
   boneOn = false;
+  /** sealed-headphone mode: L/R carrier pair instead of the AM pad */
+  binauralOn = false;
   depth = 60; // 0..100
   vol = 50; // 0..100
   hzOverride: number | null = null;
@@ -134,6 +142,7 @@ export class PulseEngine {
     safe(n.noise);
     safe(n.lfo);
     safe(n.drift);
+    safe(n.breath);
     n.swelling.forEach(safe);
     try {
       n.master.disconnect();
@@ -206,6 +215,17 @@ export class PulseEngine {
     lfoDepth.connect(modGain.gain);
     lfo.start();
 
+    // breath sway: a slow oscillator (1/breath Hz) rides the LFO depth, so the
+    // pulse swells in phase with the orb's breath cycle. Amplitude is set by
+    // applyDepth as a fraction of the user's depth — it sways, never replaces.
+    const breath = ctx.createOscillator();
+    breath.frequency.value = 1 / st.breath;
+    const breathAmt = ctx.createGain();
+    breathAmt.gain.value = 0;
+    breath.connect(breathAmt);
+    breathAmt.connect(lfoDepth.gain);
+    breath.start();
+
     // tone filters (Bone Conduction Mode reshapes these)
     const hp = ctx.createBiquadFilter();
     hp.type = "highpass";
@@ -246,6 +266,7 @@ export class PulseEngine {
     const oscs: OscillatorNode[] = [];
     const swelling: OscillatorNode[] = [];
     const pad: PadVoice[] = [];
+    let bin: { l: OscillatorNode; r: OscillatorNode } | null = null;
     let noise: AudioBufferSourceNode | null = null;
 
     // SOURCE A: your own track → same chain (modulation + bone EQ ride on top)
@@ -257,6 +278,26 @@ export class PulseEngine {
         /* not connected yet */
       }
       this.trackSrc.connect(hp);
+    } else if (this.binauralOn) {
+      // SOURCE C: binaural carriers — pure sines, hard-panned, split ±hz/2 around
+      // the carrier. No pad chord: clean carriers are what the brain resolves.
+      const mkCarrier = (f: number, pan: number): OscillatorNode => {
+        const o = ctx.createOscillator();
+        o.type = "sine";
+        o.frequency.value = f;
+        const g = ctx.createGain();
+        g.gain.value = 0.16;
+        const p = ctx.createStereoPanner();
+        p.pan.value = pan;
+        o.connect(g);
+        g.connect(p);
+        p.connect(hp);
+        o.start();
+        oscs.push(o);
+        return o;
+      };
+      const [fl, fr] = binauralPair(this.currentHz);
+      bin = { l: mkCarrier(fl, -1), r: mkCarrier(fr, 1) };
     } else {
       // SOURCE B: ambient pad — detuned, panned voices per chord note
       st.chord.forEach((f, i) => {
@@ -302,8 +343,10 @@ export class PulseEngine {
       sub.start();
       oscs.push(sub);
       pad.push({ osc: sub, note: 0, sub: true });
+    }
 
-      // airy noise bed
+    // airy noise bed under either synth source (pad or binaural carriers)
+    if (!(this.useTrack && this.trackEl)) {
       const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const data = buf.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.035;
@@ -332,6 +375,9 @@ export class PulseEngine {
       drift,
       swelling,
       pad,
+      breath,
+      breathAmt,
+      bin,
     };
     this.applyDepth();
     this.applyBone();
@@ -341,7 +387,10 @@ export class PulseEngine {
   applyDepth(): void {
     if (!this.nodes || !this.ctx) return;
     const target = lfoDepthFor(this.depth / 100, this.boneOn);
-    this.nodes.lfoDepth.gain.setTargetAtTime(target, this.ctx.currentTime, 0.15);
+    const t = this.ctx.currentTime;
+    this.nodes.lfoDepth.gain.setTargetAtTime(target, t, 0.15);
+    // breath sway rides ~18% of the set depth (0.18 of the way up/down per cycle)
+    this.nodes.breathAmt.gain.setTargetAtTime(target * 0.18, t, 0.15);
   }
 
   applyBone(): void {
@@ -363,7 +412,14 @@ export class PulseEngine {
   setHz(hz: number | null): void {
     this.hzOverride = hz;
     if (this.nodes && this.ctx) {
-      this.nodes.lfo.frequency.setTargetAtTime(this.currentHz, this.ctx.currentTime, 0.1);
+      const t = this.ctx.currentTime;
+      this.nodes.lfo.frequency.setTargetAtTime(this.currentHz, t, 0.1);
+      // binaural carriers track the target Hz too
+      if (this.nodes.bin) {
+        const [fl, fr] = binauralPair(this.currentHz);
+        this.nodes.bin.l.frequency.setTargetAtTime(fl, t, 0.1);
+        this.nodes.bin.r.frequency.setTargetAtTime(fr, t, 0.1);
+      }
     }
   }
 
@@ -437,6 +493,7 @@ export class PulseEngine {
         safeStop(n.noise);
         safeStop(n.lfo);
         safeStop(n.drift);
+        safeStop(n.breath);
         n.swelling.forEach(safeStop);
         if (this.useTrack) {
           try {
@@ -475,10 +532,34 @@ export class PulseEngine {
     const st = STATES[state];
     // neural LFO: slow glide so the entrainment rate melts instead of stepping
     this.nodes.lfo.frequency.setTargetAtTime(this.currentHz, t, 0.8);
+    // breath sway follows the new state's breath period
+    this.nodes.breath.frequency.setTargetAtTime(1 / st.breath, t, 0.8);
     // pad voices retune to the new chord (empty when running a user track)
     for (const v of this.nodes.pad) {
       const f = v.sub ? st.chord[0] / 2 : st.chord[v.note];
       v.osc.frequency.setTargetAtTime(f, t, 0.6);
+    }
+    // binaural carriers glide to the new beat frequency
+    if (this.nodes.bin) {
+      const [fl, fr] = binauralPair(this.currentHz);
+      this.nodes.bin.l.frequency.setTargetAtTime(fl, t, 0.8);
+      this.nodes.bin.r.frequency.setTargetAtTime(fr, t, 0.8);
+    }
+  }
+
+  /**
+   * Toggle binaural (sealed-headphone) mode. Changes graph topology (carrier
+   * pair vs pad chord), so unlike setState this rebuilds if playing.
+   */
+  async setBinaural(on: boolean): Promise<void> {
+    if (this.binauralOn === on) return;
+    this.binauralOn = on;
+    if (this.playing) {
+      this.stop();
+      const g = this.gen;
+      await new Promise((r) => window.setTimeout(r, 160));
+      if (g !== this.gen) return;
+      await this.play();
     }
   }
 

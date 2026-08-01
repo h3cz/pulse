@@ -3,6 +3,8 @@ import { describe, expect, test } from "vitest";
 import {
   STATES,
   FOCUS_STATES,
+  BINAURAL_CARRIER,
+  binauralPair,
   depthCap,
   lfoDepthFor,
   toneTargets,
@@ -65,6 +67,24 @@ describe("bone-conduction tone targets", () => {
 
   test("bone OFF is full-range flat", () => {
     expect(toneTargets(false)).toEqual({ hp: 60, lp: 2600, mid: 0 });
+  });
+});
+
+describe("binaural carrier math", () => {
+  test("L/R difference equals the target Hz (the perceived beat)", () => {
+    for (const s of Object.values(STATES)) {
+      const [l, r] = binauralPair(s.hz);
+      expect(r - l).toBeCloseTo(s.hz);
+    }
+  });
+
+  test("the pair is centered on the carrier", () => {
+    const [l, r] = binauralPair(10);
+    expect((l + r) / 2).toBeCloseTo(BINAURAL_CARRIER);
+  });
+
+  test("sleep (3 Hz) splits to 198.5 / 201.5", () => {
+    expect(binauralPair(STATES.sleep.hz)).toEqual([198.5, 201.5]);
   });
 });
 

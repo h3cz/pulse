@@ -341,6 +341,21 @@ export default function Pulse() {
               <Switch checked={eng.boneOn} onCheckedChange={eng.setBone} aria-label="Bone conduction mode" />
             </div>
 
+            {/* binaural — sealed headphones only, mutually exclusive with bone */}
+            <div className="flex items-center justify-between gap-3.5 rounded-[14px] border border-white/10 bg-white/[0.04] p-3.5">
+              <div className="flex flex-col gap-1">
+                <div className="font-display font-semibold text-[15px] flex items-center gap-2">
+                  🎧 Binaural Mode
+                </div>
+                <div className="font-mono text-[12px] leading-relaxed text-[#9a93a6] max-w-[280px]">
+                  {eng.binauralOn
+                    ? "ON · L/R carrier split at the target Hz — sealed in/over-ear"
+                    : "OFF · AM pulse, works on any headphones"}
+                </div>
+              </div>
+              <Switch checked={eng.binauralOn} onCheckedChange={eng.setBinaural} aria-label="Binaural mode" />
+            </div>
+
             {/* source */}
             <div>
               <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#9a93a6] mb-2.5">
