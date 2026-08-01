@@ -25,7 +25,7 @@ export const STATES: Record<StateKey, PulseState> = {
   deep: { hz: 16, breath: 6, chord: [110, 164.81, 220], label: "Deep Focus", band: "beta" },
   light: { hz: 10, breath: 8, chord: [98, 146.83, 196], label: "Light Focus", band: "alpha" },
   calm: { hz: 6, breath: 11, chord: [82.41, 123.47, 164.81], label: "Calm", band: "theta" },
-  // Sleep: delta range (~2-4 Hz), lower + slower. Deferred UI, engine-ready.
+  // Sleep: delta range (~2-4 Hz), lower + slower. Surfaced via the Sleep mode tab.
   sleep: { hz: 3, breath: 14, chord: [65.41, 98, 130.81], label: "Sleep", band: "delta" },
 };
 

@@ -170,8 +170,8 @@ export function useAudioEngine() {
   const setCurrent = useCallback(
     (s: StateKey) => {
       if (programRef.current) {
-        // a state pick during an arc abandons the arc (chord switch rebuilds
-        // the graph; the arc's Hz drive would fight the new state's default)
+        // a state pick during an arc abandons the arc (the arc's Hz drive
+        // would fight the new state's default frequency)
         clearTimer();
         cancelArc();
       }
