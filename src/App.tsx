@@ -18,6 +18,7 @@ const GLYPH: Record<string, string> = { deep: "◆", light: "◇", calm: "○" }
 const DEFAULT_ART = "ambient-indigo.jpg";
 const AMBIENT_ART: Partial<Record<StateKey, string>> = {
   deep: "ambient-blue.jpg",
+  light: "ambient-lavender.jpg",
   calm: "ambient-teal.jpg",
 };
 const ALL_ART = [...new Set([DEFAULT_ART, ...Object.values(AMBIENT_ART)])];
