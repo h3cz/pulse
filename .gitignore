@@ -11,3 +11,8 @@ yarn-error.log*
 pnpm-debug.log*
 
 .vercel
+
+# tsc build artifacts
+*.tsbuildinfo
+vite.config.js
+vite.config.d.ts

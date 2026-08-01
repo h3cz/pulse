@@ -163,6 +163,13 @@ export default function Pulse() {
           eng.playing ? "pulse-playing" : "pulse-paused"
         }`}
       >
+        {/* generated ambient art — desktop only, sits under the hue washes */}
+        <img
+          src={`${import.meta.env.BASE_URL}images/ambient-indigo.jpg`}
+          alt=""
+          aria-hidden
+          className="pointer-events-none absolute inset-0 hidden lg:block h-full w-full object-cover opacity-40"
+        />
         {/* ambient backdrop washes, tinted by the active state hue */}
         <div
           aria-hidden
