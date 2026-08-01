@@ -30,6 +30,15 @@ interface Nodes {
   noise: AudioBufferSourceNode | null;
   drift: OscillatorNode;
   swelling: OscillatorNode[];
+  /** synth-pad voices with their chord-note index, for live retuning on state morph */
+  pad: PadVoice[];
+}
+
+/** One pad oscillator. note = index into STATES[state].chord; sub rides chord[0]/2. */
+interface PadVoice {
+  osc: OscillatorNode;
+  note: number;
+  sub?: boolean;
 }
 
 export interface PulseEngineOptions {
@@ -236,6 +245,7 @@ export class PulseEngine {
 
     const oscs: OscillatorNode[] = [];
     const swelling: OscillatorNode[] = [];
+    const pad: PadVoice[] = [];
     let noise: AudioBufferSourceNode | null = null;
 
     // SOURCE A: your own track → same chain (modulation + bone EQ ride on top)
@@ -268,6 +278,7 @@ export class PulseEngine {
           p.connect(hp);
           o.start();
           oscs.push(o);
+          pad.push({ osc: o, note: i });
 
           const slow = ctx.createOscillator();
           slow.frequency.value = 0.03 + 0.02 * ((i + v) % 3);
@@ -290,6 +301,7 @@ export class PulseEngine {
       subG.connect(hp);
       sub.start();
       oscs.push(sub);
+      pad.push({ osc: sub, note: 0, sub: true });
 
       // airy noise bed
       const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -319,6 +331,7 @@ export class PulseEngine {
       noise,
       drift,
       swelling,
+      pad,
     };
     this.applyDepth();
     this.applyBone();
@@ -449,15 +462,23 @@ export class PulseEngine {
     this.trackEl?.pause();
   }
 
-  /** Switch focus state; rebuilds the graph if currently playing. */
+  /**
+   * Switch focus state. When playing, MORPHS the live graph in place — the LFO
+   * and pad voices glide to the new state's frequencies over ~2s, so the session
+   * never drops out. (The old stop→rebuild path cut audio for ~1s per switch.)
+   * When not playing, just records the state for the next buildGraph.
+   */
   async setState(state: StateKey): Promise<void> {
     this.state = state;
-    if (this.playing) {
-      this.stop();
-      const g = this.gen; // a stop/play landing in the gap aborts this restart
-      await new Promise((r) => window.setTimeout(r, 140));
-      if (g !== this.gen) return;
-      await this.play();
+    if (!this.playing || !this.nodes || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const st = STATES[state];
+    // neural LFO: slow glide so the entrainment rate melts instead of stepping
+    this.nodes.lfo.frequency.setTargetAtTime(this.currentHz, t, 0.8);
+    // pad voices retune to the new chord (empty when running a user track)
+    for (const v of this.nodes.pad) {
+      const f = v.sub ? st.chord[0] / 2 : st.chord[v.note];
+      v.osc.frequency.setTargetAtTime(f, t, 0.6);
     }
   }
 
