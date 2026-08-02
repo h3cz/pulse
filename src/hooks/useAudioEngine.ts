@@ -72,6 +72,9 @@ export function useAudioEngine() {
   const [sessionDone, setSessionDone] = useState(false);
   const [manualHz, setManualHzState] = useState<number | null>(null);
   const [program, setProgramState] = useState<Program | null>(null);
+  // BYO-track transport mirrors (fed by a poll while a track is loaded)
+  const [trackTime, setTrackTime] = useState(0);
+  const [trackDuration, setTrackDuration] = useState(0);
   // ref mirror so stop/setCurrent/complete can check "is an arc running"
   // without stale-closure issues
   const programRef = useRef<Program | null>(null);
@@ -131,7 +134,14 @@ export function useAudioEngine() {
     try {
       setSessionDone(false);
       const e = engineRef.current;
-      await e?.play();
+      try {
+        await e?.play();
+      } catch {
+        // autoplay refused / context failed to start — surface it instead of
+        // leaving the UI claiming a session that never began
+        toast.error("Playback couldn't start here — tap play again.");
+        return;
+      }
       setPlaying(true);
       // the D1 beacon: one event per user-initiated play (engine-internal
       // rebuilds on state/track switches never pass through here)
@@ -251,6 +261,8 @@ export function useAudioEngine() {
       setSource("track");
       setTrackStatus("decoding");
       setTrackName(file.name);
+      setTrackTime(0);
+      setTrackDuration(0);
       try {
         await engineRef.current?.loadTrack(file);
         setTrackStatus("loaded");
@@ -263,6 +275,25 @@ export function useAudioEngine() {
     },
     [],
   );
+
+  // track transport polling — while a user track is loaded, keep time/duration
+  // fresh for the progress bar (~4x/sec is plenty and cheap)
+  useEffect(() => {
+    if (source !== "track" || trackStatus !== "loaded") return;
+    const id = window.setInterval(() => {
+      const e = engineRef.current;
+      if (!e) return;
+      setTrackTime(e.trackTime);
+      const d = e.trackDuration;
+      if (d) setTrackDuration(d);
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [source, trackStatus]);
+
+  const seekTrack = useCallback((seconds: number) => {
+    engineRef.current?.seekTrack(seconds);
+    setTrackTime(seconds);
+  }, []);
 
   // shared session completion: chime → fade out → "session complete" + beacon
   const complete = useCallback(
@@ -354,6 +385,41 @@ export function useAudioEngine() {
     [clearTimer, cancelArc, setTimerBoth, playing, start, runArc],
   );
 
+  /** Factory defaults — clears persisted settings and resets all live state. */
+  const resetAll = useCallback(() => {
+    try {
+      localStorage.removeItem(STORE_KEY);
+    } catch {
+      /* private mode — non-fatal */
+    }
+    const e = engineRef.current;
+    if (e) {
+      e.state = "deep";
+      e.boneOn = false;
+      e.binauralOn = false;
+      e.depth = 60;
+      e.vol = 50;
+      e.hzOverride = null;
+      void e.setState("deep");
+      e.applyBone();
+      e.applyDepth();
+      e.applyVol(true);
+    }
+    setCurrentState("deep");
+    setBoneState(false);
+    setBinauralState(false);
+    setDepthState(60);
+    setVolState(50);
+    setManualHzState(null);
+    setTimerBoth(0);
+    setProgram(null);
+    programRef.current = null;
+    setSessionDone(false);
+    setTrackTime(0);
+    setTrackDuration(0);
+    clearTimer();
+  }, [clearTimer, setTimerBoth]);
+
   // OS/hardware pause must be RESUMABLE: stash the running session, then stop.
   // Hardware play restores it — a lock-screen pause 20 minutes into a 25-minute
   // arc no longer silently destroys the arc.
@@ -428,5 +494,9 @@ export function useAudioEngine() {
     setManualHz,
     program,
     setProgramByKey,
+    trackTime,
+    trackDuration,
+    seekTrack,
+    resetAll,
   };
 }

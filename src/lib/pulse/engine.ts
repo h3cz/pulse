@@ -107,6 +107,24 @@ export class PulseEngine {
     return this.hzOverride ?? STATES[this.state].hz;
   }
 
+  // ---- BYO-track transport (time / duration / seek) ----
+  get trackTime(): number {
+    return this.trackEl?.currentTime ?? 0;
+  }
+
+  get trackDuration(): number {
+    const d = this.trackEl?.duration;
+    return d && isFinite(d) ? d : 0;
+  }
+
+  /** Seek the loaded user track (clamped to [0, duration]). No-op with no track. */
+  seekTrack(seconds: number): void {
+    if (!this.trackEl) return;
+    const d = this.trackEl.duration;
+    this.trackEl.currentTime =
+      d && isFinite(d) ? Math.min(Math.max(0, seconds), d) : Math.max(0, seconds);
+  }
+
   private ensureCtx(): AudioContext {
     if (!this.ctx) this.ctx = this.createCtx();
     return this.ctx;
